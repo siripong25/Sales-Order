@@ -3,6 +3,7 @@
 <title>Sale Order</title>
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0}
 body{background:#fffbe8;color:#17405c;font:16px/1.5 Sarabun,sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
@@ -64,7 +65,7 @@ function parse(wb){
   let id=(code||name.replace('(FOC) ',''))+(name.includes('FOC')?'*':'');seen[id]=(seen[id]||0)+1;if(seen[id]>1)id+=seen[id];
   const can=name.includes('85g')&&name.match(/(แซลมอน|ชิระสุ|ไก่|ทูน่า)(ในเกรวี่|เยลลี่)/),img=code||(can?(can[2]==='เยลลี่'?{ทูน่า:'CJ-1',ไก่:'CJ-2',ชิระสุ:'CJ-3',แซลมอน:'CJ-4'}:{ไก่:'CG-2',ชิระสุ:'CG-3',แซลมอน:'CG-4'})[can[1]]||'':'');
   prods.push({id,img,code,name,g:fmt,series:C(r[4]),type:C(r[5]),w:C(r[6]),pack:C(r[7])})});
- const cust=rows('DATA').slice(1).filter(r=>C(r[1])).map(r=>({payer:C(r[1]),shop:C(r[2]),tax:C(r[3]),who:C(r[4]),branch:C(r[6]),addr:C(r[8]),ship:C(r[9]),tel:C(r[11]),deliv:C(r[13]),term:C(r[14]),disc:Number(r[15])||0,cond:C(r[16])}));
+ const cust=rows('DATA').slice(1).filter(r=>C(r[1])).map(r=>({payer:C(r[1]),shop:C(r[2]),tax:C(r[3]),who:C(r[4]),city:C(r[5]),branch:C(r[6]),addr:C(r[8]),ship:C(r[9]),tel:C(r[11]),deliv:C(r[13]),term:C(r[14]),disc:Number(r[15])||0,cond:C(r[16])}));
  const s=wb.Sheets.SO1,seller=s?['B10','B11','B12','B13'].map(a=>C(s[a]?.v)):[];
  if(!prods.length||!cust.length)throw Error('ไม่พบสินค้าหรือลูกค้า');
  return {prods,cust,seller};
@@ -85,8 +86,8 @@ function pick(i){O.c=i;const c=D.cust[i];$('find').value=label(c);$('opts').hidd
 function info(){const c=D.cust[O.c];$('info').innerHTML=c?`<b>${H(c.payer)}</b><br>${H(c.ship||c.addr)}<br>${H(c.who)} ${H(c.tel)}<br>เครดิต ${H(c.term)||'-'}`:''}
 function items(){
  const q=$('pq').value.toLowerCase();
- $('chips').replaceChildren(...['',...new Set(D.prods.map(p=>p.series)),'เลือกแล้ว'].map(g=>{const b=document.createElement('button');b.textContent=g||'ทั้งหมด';b.className=g===grp?'a':'';b.onclick=()=>{grp=g;items()};return b}));
- $('items').replaceChildren(...D.prods.filter(p=>(!grp||(grp==='เลือกแล้ว'?O.q[p.id]>0:p.series===grp))&&(p.code+p.name).toLowerCase().includes(q)).map(p=>{
+ $('chips').replaceChildren(...['',...[...new Set(D.prods.map(p=>p.series))].filter(v=>v!=='Pouch'),'Healthy','Tasty','Value Meal','เลือกแล้ว'].map(g=>{const b=document.createElement('button');b.textContent=g||'ทั้งหมด';b.className=g===grp?'a':'';b.onclick=()=>{grp=g;items()};return b}));
+ $('items').replaceChildren(...D.prods.filter(p=>(!grp||(grp==='เลือกแล้ว'?O.q[p.id]>0:p.series===grp||p.type===grp))&&(p.code+p.name).toLowerCase().includes(q)).map(p=>{
   const d=document.createElement('div'),foc=p.id.includes('*');
   d.innerHTML=`<img loading="lazy" alt="" src="images/${encodeURIComponent(p.img)}.jpg" onerror="this.style.visibility='hidden'"><div><b>${H(p.code||'กระป๋อง')}</b> <small>${H(p.pack)}</small><br>${H(p.name)}</div>
   <div class="q"><button aria-label="ลด">−</button><input type="number" inputmode="numeric" min="0" aria-label="จำนวนลัง" placeholder="0"><button aria-label="เพิ่ม">+</button><input type="number" inputmode="decimal" min="0" aria-label="ราคาต่อลัง" placeholder="${foc?'ของแถม':'ราคา/ลัง'}" ${foc?'disabled':''}></div>`;
@@ -125,7 +126,7 @@ $('date').onclick=()=>{try{$('date').showPicker()}catch(e){}};
 const list=()=>get('so-list',[]);
 function keep(){
  save();const c=D.cust[O.c],t=total(),a=list();O.id??=Date.now();
- const rec={id:O.id,date:$('date').value,no:$('so').value,shop:c.shop||c.payer,branch:c.branch,sales:$('sales').value,n:t.n,net:t.net,order:{...O},price:{...price}};
+ const rec={id:O.id,date:$('date').value,no:$('so').value,shop:c.shop||c.payer,branch:c.branch,sales:$('sales').value,n:t.n,sub:t.sub,net:t.net,payer:c.payer,city:c.city,order:{...O},price:{...price}};
  const i=a.findIndex(x=>x.id===O.id);i<0?a.push(rec):a[i]=rec;put('so-draft',O);
  if(put('so-list',a)){editing();return true}alert('บันทึกไม่ได้ พื้นที่ในเบราว์เซอร์อาจเต็มหรือถูกปิด');return false;
 }
@@ -144,10 +145,29 @@ function report(){
   if(O.id!=b.dataset.o&&lines().length&&!list().some(x=>x.id===O.id)&&!confirm('ใบที่กำลังทำยังไม่ได้บันทึก ต้องการเปิดใบอื่น?'))return;
   const r=list().find(x=>x.id==b.dataset.o),i=D.cust.findIndex(c=>(c.shop||c.payer)===r.shop&&c.branch===r.branch);
   O={...r.order,c:i<0?'':String(i)};Object.assign(price,r.price);F.forEach(k=>$(k).value='');put('so-draft',O);tab(false);init()});
- $('rx').onclick=()=>{const wb=XLSX.utils.book_new(),add=(n,d)=>{const w=XLSX.utils.aoa_to_sheet(d);w['!cols']=[{wch:40},{wch:18},{wch:30},{wch:14},{wch:14},{wch:14}];XLSX.utils.book_append_sheet(wb,w,n)};
-  add('สรุปตามร้าน',[['ร้านค้า','จำนวน SO','ยอดขาย'],...shops.map(([n,x])=>[n,x.c,x.v]),['รวม',a.length,sum]]);
-  add('รายการ SO',[['ร้านค้า','วันที่','สาขา','เลขที่ SO','พนักงานขาย','ยอดขาย'],...a.map(x=>[x.shop,dmy(x.date),x.branch,x.no,TH[x.sales]||x.sales,x.net])]);
-  XLSX.writeFile(wb,'SO_summary.xlsx')};
+ $('rx').onclick=()=>summaryXlsx([...a].reverse());
+}
+function prov(a=''){
+ if(/กรุงเทพ|กทม/.test(a))return 'กรุงเทพมหานคร';
+ const m=a.match(/(?:จังหวัด|จ\.)\s*([ก-๙]+)/)||a.match(/([ก-๙]+)\s*\d{5}/);return m?m[1]:'';
+}
+async function summaryXlsx(a){
+ if(!a.length)return alert('ยังไม่มี SO ที่บันทึก');
+ const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('สรุป SO',{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
+ ws.columns=[8,48,24,22,16,16,18].map(width=>({width}));
+ const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+c}}),mid={vertical:'middle',horizontal:'center',wrapText:true},line={style:'thin'};
+ const banner=(r,text,font,h,bg)=>{ws.mergeCells(`A${r}:G${r}`);const c=ws.getCell('A'+r);c.value=text;c.font={name:'Tahoma',...font};c.alignment=mid;if(bg)c.fill=fill(bg);ws.getRow(r).height=h};
+ banner(1,'บริษัท ออล ฟอร์ เพ็ท จำกัด - สรุปรายการสั่งซื้อ',{size:16,bold:true,color:{argb:'FFFFFFFF'}},32,'1F4E79');
+ banner(2,'77/1 หมู่ที่ 6 ตำบลนาดี อำเภอเมืองสมุทรสาคร จังหวัดสมุทรสาคร | โทร. 034-446511 FAX 034-831080, 831, 081',{size:10,italic:true,color:{argb:'FF595959'}},22);
+ const row=(r,values,bg,bold,h=26)=>{const x=ws.getRow(r);x.height=h;values.forEach((v,i)=>{const c=x.getCell(i+1);c.value=v;c.font={name:'Tahoma',size:11,bold};c.border={top:line,bottom:line,left:line,right:line};
+  c.alignment={vertical:'middle',horizontal:i===0?'center':i>3?'right':'left',wrapText:true};if(i>3)c.numFmt='#,##0.00;-#,##0.00;"-"';if(bg)c.fill=fill(bg)})};
+ row(4,['ลำดับ','ชื่อผู้ชำระเงิน','สาขา','จังหวัด','ยอดรวม','ส่วนลด','ยอดสุทธิ'],'215C98',true,52);
+ ws.getRow(4).eachCell(c=>{c.font={name:'Tahoma',size:11,bold:true,color:{argb:'FFFFFFFF'}};c.alignment=mid});
+ a.forEach((x,i)=>{const r=5+i,c=D?.cust.find(c=>(c.shop||c.payer)===x.shop&&c.branch===x.branch),d=Number(x.order.f.disc)||0,sub=x.sub??(d<100?x.net*100/(100-d):0);
+  row(r,[i+1,x.payer||c?.payer||x.shop,x.branch,x.city||c?.city||prov(c?.addr),sub,sub-x.net,{formula:`E${r}-F${r}`,result:x.net}]);ws.getCell('G'+r).fill=fill('FFFFCC')});
+ const t=5+a.length,sum=(L,v)=>({formula:`SUM(${L}5:${L}${t-1})`,result:v}),net=a.reduce((v,x)=>v+x.net,0),subs=a.reduce((v,x,i)=>v+ws.getCell('E'+(5+i)).value,0);
+ row(t,['รวมทั้งหมด','','','',sum('E',subs),sum('F',subs-net),sum('G',net)],'A6C9EC',true);ws.mergeCells(`A${t}:D${t}`);ws.getCell('A'+t).alignment=mid;
+ const url=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()])),l=document.createElement('a');l.href=url;l.download='SO_summary.xlsx';l.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 function tab(r){$('report').hidden=!r;$('entry').hidden=r;$('bar').hidden=r||!D;$('t1').className=r?'':'a';$('t2').className=r?'a':'';if(r)report();scrollTo(0,0)}
 const fresh=()=>{O={q:{},f:{sales:$('sales').value},c:''};F.forEach(k=>{if(k!=='sales')$(k).value=''});$('find').value='';put('so-draft',O);init()};
