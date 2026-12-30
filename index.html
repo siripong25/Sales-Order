@@ -6,7 +6,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0}
-body{background:#fffbe8;color:#17405c;font:16px/1.5 Sarabun,sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+body{background:#fffbe8;color:#17405c;font:14px/1.45 Sarabun,sans-serif;padding-bottom:calc(90px + env(safe-area-inset-bottom))}
 header{background:#c4e6fa;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;border-radius:0 0 22px 22px}
 main{max-width:720px;margin:auto;padding:12px}
 section{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px}
@@ -30,6 +30,8 @@ body.pv{background:#fff;padding:0}body.pv #doc{display:block}body.pv header,body
 .dt{position:relative;min-height:46px;border:1px solid #cfe4f2;border-radius:12px;padding:10px}.dt input{position:absolute;inset:0;height:100%;opacity:0}
 .tabs{display:flex;gap:8px;max-width:720px;margin:12px auto 0;padding:0 12px}.tabs .a{background:#ffe777}
 .row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #e3eff7}.row b{white-space:nowrap}.two{display:flex;gap:8px;margin:6px 0 10px}
+.chips{flex-wrap:wrap;overflow:visible;gap:5px}.chips button{flex:0 0 auto;font-size:13px;min-height:34px;padding:4px 10px;border-radius:10px}
+.it{font-size:13px}h1{font-size:17px!important}section>b{font-size:15px}.tabs button,nav button{font-size:14px}nav b{font-size:15px}
 </style></head><body>
 <header><h1 style="font-size:20px">ใบสั่งซื้อ (Sale Order)</h1></header>
 <div class="tabs"><button id="t1" class="a">ทำ SO</button><button id="t2">สรุป SO</button></div>
@@ -46,7 +48,7 @@ body.pv{background:#fff;padding:0}body.pv #doc{display:block}body.pv header,body
 <label for="date">วันที่</label><div class="dt"><span id="dshow"></span><input type="date" id="date"></div><label>เลขที่ SO<input id="so"></label><label>เลขที่ PO<input id="po"></label>
 <label>พนักงานขาย<select id="sales"><option>คุณอาริยา</option><option>คุณสิริพงษ์</option><option>คุณพลวัต</option></select></label>
 <label>การจัดส่ง<input id="deliv"></label><label>ส่วนลด %<input id="disc" type="number" inputmode="decimal" min="0"></label><label>หมายเหตุ<textarea id="note"></textarea></label></section>
-<section><b>3. สินค้า (จำนวนลัง)</b><input id="pq" type="search" placeholder="ค้นหารหัสหรือชื่อสินค้า" style="margin-top:8px"><div class="chips" id="chips"></div><div id="items"></div></section>
+<section><b>3. สินค้า (จำนวนลัง)</b><input id="pq" type="search" placeholder="ค้นหารหัส ชื่อ หรือบาร์โค้ด" style="margin-top:8px"><div class="chips" id="chips"></div><div id="items"></div></section>
 <button id="clear">เริ่มใบใหม่</button>
 </div></main>
 <nav id="bar" hidden><b id="sum"></b><button id="view">ดูใบ SO</button></nav>
@@ -61,10 +63,10 @@ let D=get('so-data'),O=get('so-draft',{q:{},f:{},c:''}),price=get('so-price',{})
 function parse(wb){
  const rows=n=>{if(!wb.Sheets[n])throw Error('ไม่พบชีต '+n);return XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',range:0})};
  const prods=[],seen={};let fmt='';
- rows('Order').slice(5).forEach(r=>{if(C(r[0]))fmt=C(r[0]);const code=C(r[1]),name=C(r[2]);if(!name||(!code&&!C(r[4])))return;
+ rows('Order').slice(5).forEach(r=>{if(C(r[0]))fmt=C(r[0]);const code=C(r[1]),name=C(r[2]);if(!name||!code)return;
   let id=(code||name.replace('(FOC) ',''))+(name.includes('FOC')?'*':'');seen[id]=(seen[id]||0)+1;if(seen[id]>1)id+=seen[id];
   const can=name.includes('85g')&&name.match(/(แซลมอน|ชิระสุ|ไก่|ทูน่า)(ในเกรวี่|เยลลี่)/),img=code||(can?(can[2]==='เยลลี่'?{ทูน่า:'CJ-1',ไก่:'CJ-2',ชิระสุ:'CJ-3',แซลมอน:'CJ-4'}:{ไก่:'CG-2',ชิระสุ:'CG-3',แซลมอน:'CG-4'})[can[1]]||'':'');
-  prods.push({id,img,code,name,g:fmt,series:C(r[4]),type:C(r[5]),w:C(r[6]),pack:C(r[7])})});
+  prods.push({id,img,code,name,bar:C(r[8]),g:fmt,series:C(r[4]),type:C(r[5]),w:C(r[6]),pack:C(r[7])})});
  const cust=rows('DATA').slice(1).filter(r=>C(r[1])).map(r=>({payer:C(r[1]),shop:C(r[2]),tax:C(r[3]),who:C(r[4]),city:C(r[5]),branch:C(r[6]),addr:C(r[8]),ship:C(r[9]),tel:C(r[11]),deliv:C(r[13]),term:C(r[14]),disc:Number(r[15])||0,cond:C(r[16])}));
  const s=wb.Sheets.SO1,seller=s?['B10','B11','B12','B13'].map(a=>C(s[a]?.v)):[];
  if(!prods.length||!cust.length)throw Error('ไม่พบสินค้าหรือลูกค้า');
@@ -86,29 +88,33 @@ function pick(i){O.c=i;const c=D.cust[i];$('find').value=label(c);$('opts').hidd
 function info(){const c=D.cust[O.c];$('info').innerHTML=c?`<b>${H(c.payer)}</b><br>${H(c.ship||c.addr)}<br>${H(c.who)} ${H(c.tel)}<br>เครดิต ${H(c.term)||'-'}`:''}
 function items(){
  const q=$('pq').value.toLowerCase();
- $('chips').replaceChildren(...['',...[...new Set(D.prods.map(p=>p.series))].filter(v=>v!=='Pouch'),'Healthy','Tasty','Value Meal','เลือกแล้ว'].map(g=>{const b=document.createElement('button');b.textContent=g||'ทั้งหมด';b.className=g===grp?'a':'';b.onclick=()=>{grp=g;items()};return b}));
- $('items').replaceChildren(...D.prods.filter(p=>(!grp||(grp==='เลือกแล้ว'?O.q[p.id]>0:p.series===grp||p.type===grp))&&(p.code+p.name).toLowerCase().includes(q)).map(p=>{
+ $('chips').replaceChildren(...['','Canned','Stick','Healthy','Tasty','Value Meal','เลือกแล้ว'].map(g=>{const b=document.createElement('button');b.textContent=g||'ทั้งหมด';b.className=g===grp?'a':'';b.onclick=()=>{grp=g;items()};return b}));
+ $('items').replaceChildren(...D.prods.filter(p=>(!grp||(grp==='เลือกแล้ว'?O.q[p.id]>0:p.series===grp||p.type===grp))&&(p.code+p.name+(p.bar||'')).toLowerCase().includes(q)).map(p=>{
   const d=document.createElement('div'),foc=p.id.includes('*');
-  d.innerHTML=`<img loading="lazy" alt="" src="images/${encodeURIComponent(p.img)}.jpg" onerror="this.style.visibility='hidden'"><div><b>${H(p.code||'กระป๋อง')}</b> <small>${H(p.pack)}</small><br>${H(p.name)}</div>
+  d.innerHTML=`<img loading="lazy" alt="" src="images/${encodeURIComponent(p.img)}.jpg" onerror="this.style.visibility='hidden'"><div><b>${H(p.code||'กระป๋อง')}</b> <small>${H(p.pack)}</small><br>${H(p.name)}${p.bar?`<br><small>บาร์โค้ด ${H(p.bar)}</small>`:''}</div>
   <div class="q"><button aria-label="ลด">−</button><input type="number" inputmode="numeric" min="0" aria-label="จำนวนลัง" placeholder="0"><button aria-label="เพิ่ม">+</button><input type="number" inputmode="decimal" min="0" aria-label="ราคาต่อลัง" placeholder="${foc?'ของแถม':'ราคา/ลัง'}" ${foc?'disabled':''}></div>`;
   const[minus,n,plus,u]=d.querySelector('.q').children,set=v=>{v=Math.max(0,Math.floor(v)||0);O.q[p.id]=v;d.className='it'+(v?' on':'');save();bar()};
   d.className='it'+(O.q[p.id]?' on':'');n.value=O.q[p.id]||'';u.value=foc?'':price[p.code||p.name]??'';
   n.oninput=()=>set(+n.value);plus.onclick=()=>{n.value=(+n.value||0)+1;set(+n.value)};minus.onclick=()=>{n.value=Math.max(0,n.value-1)||'';set(+n.value)};
   u.oninput=()=>{price[p.code||p.name]=u.value;save();bar()};return d}));
+ if(!$('items').children.length)$('items').textContent=D.prods.some(p=>p.series===(grp||p.series))?'ไม่พบสินค้า':'ยังไม่มีรายการนี้ กรุณาเลือกไฟล์ SO ฉบับใหม่ในช่องนำเข้าด้านบน';
 }
-function init(){if(!D)return;if(TH[O.f.sales])O.f.sales=TH[O.f.sales];$('form').hidden=$('bar').hidden=false;F.forEach(k=>{if(O.f[k]!=null)$(k).value=O.f[k]});if(!$('date').value)$('date').value=today();showDate();editing();$('find').value=D.cust[O.c]?label(D.cust[O.c]):'';$('opts').hidden=true;info();items();bar()}
+function init(){if(!D)return;
+ D.prods=D.prods.filter(p=>p.code);
+ D.prods.forEach(p=>{const n=p.name.replace('(FOC) ',''),old=n+(p.name.includes('FOC')?'*':'');if(O.q[old]){O.q[p.id]=O.q[old];delete O.q[old]}if(price[p.name]&&!price[p.code])price[p.code]=price[p.name]});
+ if(D.prods.some(p=>p.bar===undefined))$('msg').textContent='กรุณาเลือกไฟล์ SO ต้นฉบับฉบับใหม่ เพื่ออัปเดตรหัสและบาร์โค้ด';if(TH[O.f.sales])O.f.sales=TH[O.f.sales];$('form').hidden=$('bar').hidden=false;F.forEach(k=>{if(O.f[k]!=null)$(k).value=O.f[k]});if(!$('date').value)$('date').value=today();showDate();editing();$('find').value=D.cust[O.c]?label(D.cust[O.c]):'';$('opts').hidden=true;info();items();bar()}
 const dmy=v=>v?v.split('-').reverse().join('.'):'';
 const showDate=()=>$('dshow').textContent=dmy($('date').value)||'เลือกวันที่';
 const TH={Arriya:'คุณอาริยา',Siripong:'คุณสิริพงษ์',Ponlawat:'คุณพลวัต'};
 const editing=()=>{const r=get('so-list',[]).find(x=>x.id===O.id);$('edit').hidden=!r;if(r)$('etext').textContent=`กำลังแก้ไข SO ${r.no} ${r.shop} (${dmy(r.date)})`};
-const head=['No.','Code','Items','Qty (ลัง)','Unit Price','Amount'];
+const head=['No.','Code','Barcode','Items','Qty (ลัง)','Unit Price','Amount'];
 function doc(){
  const c=D.cust[O.c],t=total(),s=D.seller;
  $('doc').innerHTML=`<h2>ใบสั่งซื้อ / Sale Order</h2><b>${H(c.payer)}</b> (${H(c.branch)})<br>Address: ${H(c.addr)}<br>Tax ID: ${H(c.tax)} · Tel: ${H(c.tel)}<br>Ship to: ${H(c.ship)}
  <table><tr><td>Date: ${dmy($('date').value)}</td><td>SO No.: ${H($('so').value)}</td></tr><tr><td>PO No.: ${H($('po').value)}</td><td>Sales: ${H($('sales').value)}</td></tr><tr><td>Delivery: ${H($('deliv').value)}</td><td>Credit Term: ${H(c.term)}</td></tr></table>
  <div>Seller: ${H(s[0])}<br>Tax ID: ${H(s[1])}<br>${H(s[2])} ${H(s[3])}</div>
- <table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${t.l.map((x,i)=>`<tr><td>${i+1}</td><td>${H(x.code)}</td><td>${H(x.name)}</td><td class="n">${x.q}</td><td class="n">${M(x.u)}</td><td class="n">${M(x.a)}</td></tr>`).join('')}
- ${[['รวมเป็นเงิน',t.sub],['หักส่วนลด',t.dc],['จำนวนเงินหลังหักส่วนลด',t.net]].map(([n,v])=>`<tr><td colspan="5" class="n">${n}</td><td class="n">${M(v)}</td></tr>`).join('')}</table>
+ <table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${t.l.map((x,i)=>`<tr><td>${i+1}</td><td>${H(x.code)}</td><td>${H(x.bar)}</td><td>${H(x.name)}</td><td class="n">${x.q}</td><td class="n">${M(x.u)}</td><td class="n">${M(x.a)}</td></tr>`).join('')}
+ ${[['รวมเป็นเงิน',t.sub],['หักส่วนลด',t.dc],['จำนวนเงินหลังหักส่วนลด',t.net]].map(([n,v])=>`<tr><td colspan="6" class="n">${n}</td><td class="n">${M(v)}</td></tr>`).join('')}</table>
  รวม ${t.n} ลัง<br>หมายเหตุ: ${H($('note').value)}<br>เงื่อนไข: ${H(c.cond)}<br><br><br>ผู้สั่งซื้อ ______________ &nbsp; ผู้ขาย ______________
  <div class="acts"><button id="keep" style="grid-column:1/-1;background:#ffe777">บันทึก SO เข้าหน้าสรุป</button><button id="back">กลับไปแก้ไข</button><button id="pdf">พิมพ์ / บันทึก PDF</button><button id="share">ส่งข้อความ (LINE)</button><button id="xls">บันทึก Excel</button></div>`;
  document.body.className='pv';scrollTo(0,0);
@@ -118,8 +124,8 @@ function doc(){
  $('pdf').onclick=()=>{keep();document.title=name;print()};
  $('share').onclick=async()=>{keep();const text=[`SO ${$('so').value} วันที่ ${dmy($('date').value)}`,`${c.shop} - ${c.branch}`,`Sales: ${$('sales').value}`,...t.l.map(x=>`${x.code||x.name}${x.id.includes('*')?' (FOC)':''} x ${x.q} ลัง`),`รวม ${t.n} ลัง ${M(t.net)} บาท`,$('note').value].filter(Boolean).join('\n');
   try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);alert('คัดลอกแล้ว')}}catch(e){}};
- $('xls').onclick=()=>{keep();const ws=XLSX.utils.aoa_to_sheet([['ใบสั่งซื้อ / Sale Order'],['Payer',c.payer,'Branch',c.branch],['Address',c.addr],['Ship to',c.ship],['Tax ID',c.tax,'Tel',c.tel],['Date',dmy($('date').value),'SO No.',$('so').value],['PO No.',$('po').value,'Sales',$('sales').value],['Delivery',$('deliv').value,'Credit Term',c.term],['Seller',...s],[],head,...t.l.map((x,i)=>[i+1,x.code,x.name,x.q,x.u,x.a]),['','','รวมเป็นเงิน',t.n,'',t.sub],['','','หักส่วนลด','','',t.dc],['','','สุทธิ','','',t.net],['หมายเหตุ',$('note').value]]);
-  ws['!cols']=[12,30,60,12,12,14].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'SO');XLSX.writeFile(wb,name+'.xlsx')};
+ $('xls').onclick=()=>{keep();const ws=XLSX.utils.aoa_to_sheet([['ใบสั่งซื้อ / Sale Order'],['Payer',c.payer,'Branch',c.branch],['Address',c.addr],['Ship to',c.ship],['Tax ID',c.tax,'Tel',c.tel],['Date',dmy($('date').value),'SO No.',$('so').value],['PO No.',$('po').value,'Sales',$('sales').value],['Delivery',$('deliv').value,'Credit Term',c.term],['Seller',...s],[],head,...t.l.map((x,i)=>[i+1,x.code,x.bar||'',x.name,x.q,x.u,x.a]),['','','','รวมเป็นเงิน',t.n,'',t.sub],['','','','หักส่วนลด','','',t.dc],['','','','สุทธิ','','',t.net],['หมายเหตุ',$('note').value]]);
+  ws['!cols']=[12,14,18,55,10,12,14].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'SO');XLSX.writeFile(wb,name+'.xlsx')};
 }
 F.forEach(k=>$(k).oninput=()=>{save();bar();showDate()});
 $('date').onclick=()=>{try{$('date').showPicker()}catch(e){}};
