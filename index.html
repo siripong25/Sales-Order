@@ -23,21 +23,27 @@ nav b{flex:1;font-size:17px}nav button{width:auto;padding:8px 22px;background:#f
 #doc h2{font-size:18px;text-align:right}#doc table{width:100%;border-collapse:collapse;margin:10px 0}
 #doc td,#doc th{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}#doc .n{text-align:right;white-space:nowrap}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
-body.pv{background:#fff;padding:0}body.pv #doc{display:block}body.pv header,body.pv main,body.pv nav{display:none}
+body.pv{background:#fff;padding:0}body.pv #doc{display:block}body.pv header,body.pv main,body.pv .tabs,body.pv nav{display:none}
 @media print{.acts{display:none!important}#doc{padding:0}@page{size:A4;margin:12mm}}
 #opts{max-height:300px;overflow-y:auto;border:1px solid #cfe4f2;border-radius:12px;margin-top:4px}#opts button{background:#fff;border-radius:0;border-bottom:1px solid #e3eff7;text-align:left;font-weight:400;padding:8px 12px}
+.dt{position:relative;min-height:46px;border:1px solid #cfe4f2;border-radius:12px;padding:10px}.dt input{position:absolute;inset:0;height:100%;opacity:0}
+.tabs{display:flex;gap:8px;max-width:720px;margin:12px auto 0;padding:0 12px}.tabs .a{background:#ffe777}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #e3eff7}.row b{white-space:nowrap}.two{display:flex;gap:8px;margin:6px 0 10px}
 </style></head><body>
 <header><h1 style="font-size:20px">ใบสั่งซื้อ (Sale Order)</h1></header>
-<main>
+<div class="tabs"><button id="t1" class="a">ทำ SO</button><button id="t2">สรุป SO</button></div>
+<main id="report" hidden></main>
+<main id="entry">
 <section id="load"><b>นำเข้าไฟล์ SO ต้นฉบับ (.xlsx)</b><p style="font-size:13px">ใช้ครั้งแรก หรือเมื่อข้อมูลลูกค้า/สินค้าเปลี่ยน ข้อมูลเก็บในเครื่องนี้เท่านั้น</p><input type="file" id="file" accept=".xlsx"><p id="msg"></p></section>
 <div id="form" hidden>
+<section id="edit" hidden style="background:#ffe777"><b id="etext"></b><div class="two"><button id="esave">บันทึกการแก้ไข</button><button id="ecancel" style="background:#fff">ออกโดยไม่บันทึก</button></div></section>
 <section><b>1. ลูกค้า</b>
 <label for="find">ค้นหาร้านหรือผู้ชำระเงิน</label><input id="find" type="search" autocomplete="off" placeholder="แตะเพื่อเลือก หรือพิมพ์ชื่อร้าน">
 <div id="opts" hidden></div>
 <div id="info" style="font-size:13px;margin-top:6px"></div></section>
 <section><b>2. ข้อมูลใบสั่งซื้อ</b>
-<label>วันที่<input type="date" id="date"></label><label>เลขที่ SO<input id="so"></label><label>เลขที่ PO<input id="po"></label>
-<label>พนักงานขาย<select id="sales"><option>Arriya</option><option>Siripong</option><option>Ponlawat</option></select></label>
+<label for="date">วันที่</label><div class="dt"><span id="dshow"></span><input type="date" id="date"></div><label>เลขที่ SO<input id="so"></label><label>เลขที่ PO<input id="po"></label>
+<label>พนักงานขาย<select id="sales"><option>คุณอาริยา</option><option>คุณสิริพงษ์</option><option>คุณพลวัต</option></select></label>
 <label>การจัดส่ง<input id="deliv"></label><label>ส่วนลด %<input id="disc" type="number" inputmode="decimal" min="0"></label><label>หมายเหตุ<textarea id="note"></textarea></label></section>
 <section><b>3. สินค้า (จำนวนลัง)</b><input id="pq" type="search" placeholder="ค้นหารหัสหรือชื่อสินค้า" style="margin-top:8px"><div class="chips" id="chips"></div><div id="items"></div></section>
 <button id="clear">เริ่มใบใหม่</button>
@@ -89,27 +95,65 @@ function items(){
   n.oninput=()=>set(+n.value);plus.onclick=()=>{n.value=(+n.value||0)+1;set(+n.value)};minus.onclick=()=>{n.value=Math.max(0,n.value-1)||'';set(+n.value)};
   u.oninput=()=>{price[p.code||p.name]=u.value;save();bar()};return d}));
 }
-function init(){if(!D)return;$('form').hidden=$('bar').hidden=false;F.forEach(k=>{if(O.f[k]!=null)$(k).value=O.f[k]});if(!$('date').value)$('date').value=today();$('find').value=D.cust[O.c]?label(D.cust[O.c]):'';$('opts').hidden=true;info();items();bar()}
+function init(){if(!D)return;if(TH[O.f.sales])O.f.sales=TH[O.f.sales];$('form').hidden=$('bar').hidden=false;F.forEach(k=>{if(O.f[k]!=null)$(k).value=O.f[k]});if(!$('date').value)$('date').value=today();showDate();editing();$('find').value=D.cust[O.c]?label(D.cust[O.c]):'';$('opts').hidden=true;info();items();bar()}
+const dmy=v=>v?v.split('-').reverse().join('.'):'';
+const showDate=()=>$('dshow').textContent=dmy($('date').value)||'เลือกวันที่';
+const TH={Arriya:'คุณอาริยา',Siripong:'คุณสิริพงษ์',Ponlawat:'คุณพลวัต'};
+const editing=()=>{const r=get('so-list',[]).find(x=>x.id===O.id);$('edit').hidden=!r;if(r)$('etext').textContent=`กำลังแก้ไข SO ${r.no} ${r.shop} (${dmy(r.date)})`};
 const head=['No.','Code','Items','Qty (ลัง)','Unit Price','Amount'];
 function doc(){
  const c=D.cust[O.c],t=total(),s=D.seller;
  $('doc').innerHTML=`<h2>ใบสั่งซื้อ / Sale Order</h2><b>${H(c.payer)}</b> (${H(c.branch)})<br>Address: ${H(c.addr)}<br>Tax ID: ${H(c.tax)} · Tel: ${H(c.tel)}<br>Ship to: ${H(c.ship)}
- <table><tr><td>Date: ${H($('date').value)}</td><td>SO No.: ${H($('so').value)}</td></tr><tr><td>PO No.: ${H($('po').value)}</td><td>Sales: ${H($('sales').value)}</td></tr><tr><td>Delivery: ${H($('deliv').value)}</td><td>Credit Term: ${H(c.term)}</td></tr></table>
+ <table><tr><td>Date: ${dmy($('date').value)}</td><td>SO No.: ${H($('so').value)}</td></tr><tr><td>PO No.: ${H($('po').value)}</td><td>Sales: ${H($('sales').value)}</td></tr><tr><td>Delivery: ${H($('deliv').value)}</td><td>Credit Term: ${H(c.term)}</td></tr></table>
  <div>Seller: ${H(s[0])}<br>Tax ID: ${H(s[1])}<br>${H(s[2])} ${H(s[3])}</div>
  <table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${t.l.map((x,i)=>`<tr><td>${i+1}</td><td>${H(x.code)}</td><td>${H(x.name)}</td><td class="n">${x.q}</td><td class="n">${M(x.u)}</td><td class="n">${M(x.a)}</td></tr>`).join('')}
  ${[['รวมเป็นเงิน',t.sub],['หักส่วนลด',t.dc],['จำนวนเงินหลังหักส่วนลด',t.net]].map(([n,v])=>`<tr><td colspan="5" class="n">${n}</td><td class="n">${M(v)}</td></tr>`).join('')}</table>
  รวม ${t.n} ลัง<br>หมายเหตุ: ${H($('note').value)}<br>เงื่อนไข: ${H(c.cond)}<br><br><br>ผู้สั่งซื้อ ______________ &nbsp; ผู้ขาย ______________
- <div class="acts"><button id="back">กลับไปแก้ไข</button><button id="pdf">พิมพ์ / บันทึก PDF</button><button id="share">ส่งข้อความ (LINE)</button><button id="xls">บันทึก Excel</button></div>`;
+ <div class="acts"><button id="keep" style="grid-column:1/-1;background:#ffe777">บันทึก SO เข้าหน้าสรุป</button><button id="back">กลับไปแก้ไข</button><button id="pdf">พิมพ์ / บันทึก PDF</button><button id="share">ส่งข้อความ (LINE)</button><button id="xls">บันทึก Excel</button></div>`;
  document.body.className='pv';scrollTo(0,0);
- const name='SO_'+($('so').value||$('date').value).replace(/[\\\/:*?"<>|]/g,'-');
+ const name='SO_'+($('so').value||dmy($('date').value)).replace(/[\\\/:*?"<>|]/g,'-');
+ $('keep').onclick=()=>{if(keep())$('keep').textContent='✓ บันทึกแล้ว'};
  $('back').onclick=()=>document.body.className='';
- $('pdf').onclick=()=>{document.title=name;print()};
- $('share').onclick=async()=>{const text=[`SO ${$('so').value} วันที่ ${$('date').value}`,`${c.shop} - ${c.branch}`,`Sales: ${$('sales').value}`,...t.l.map(x=>`${x.code||x.name}${x.id.includes('*')?' (FOC)':''} x ${x.q} ลัง`),`รวม ${t.n} ลัง ${M(t.net)} บาท`,$('note').value].filter(Boolean).join('\n');
+ $('pdf').onclick=()=>{keep();document.title=name;print()};
+ $('share').onclick=async()=>{keep();const text=[`SO ${$('so').value} วันที่ ${dmy($('date').value)}`,`${c.shop} - ${c.branch}`,`Sales: ${$('sales').value}`,...t.l.map(x=>`${x.code||x.name}${x.id.includes('*')?' (FOC)':''} x ${x.q} ลัง`),`รวม ${t.n} ลัง ${M(t.net)} บาท`,$('note').value].filter(Boolean).join('\n');
   try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);alert('คัดลอกแล้ว')}}catch(e){}};
- $('xls').onclick=()=>{const ws=XLSX.utils.aoa_to_sheet([['ใบสั่งซื้อ / Sale Order'],['Payer',c.payer,'Branch',c.branch],['Address',c.addr],['Ship to',c.ship],['Tax ID',c.tax,'Tel',c.tel],['Date',$('date').value,'SO No.',$('so').value],['PO No.',$('po').value,'Sales',$('sales').value],['Delivery',$('deliv').value,'Credit Term',c.term],['Seller',...s],[],head,...t.l.map((x,i)=>[i+1,x.code,x.name,x.q,x.u,x.a]),['','','รวมเป็นเงิน',t.n,'',t.sub],['','','หักส่วนลด','','',t.dc],['','','สุทธิ','','',t.net],['หมายเหตุ',$('note').value]]);
+ $('xls').onclick=()=>{keep();const ws=XLSX.utils.aoa_to_sheet([['ใบสั่งซื้อ / Sale Order'],['Payer',c.payer,'Branch',c.branch],['Address',c.addr],['Ship to',c.ship],['Tax ID',c.tax,'Tel',c.tel],['Date',dmy($('date').value),'SO No.',$('so').value],['PO No.',$('po').value,'Sales',$('sales').value],['Delivery',$('deliv').value,'Credit Term',c.term],['Seller',...s],[],head,...t.l.map((x,i)=>[i+1,x.code,x.name,x.q,x.u,x.a]),['','','รวมเป็นเงิน',t.n,'',t.sub],['','','หักส่วนลด','','',t.dc],['','','สุทธิ','','',t.net],['หมายเหตุ',$('note').value]]);
   ws['!cols']=[12,30,60,12,12,14].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'SO');XLSX.writeFile(wb,name+'.xlsx')};
 }
-F.forEach(k=>$(k).oninput=()=>{save();bar()});
+F.forEach(k=>$(k).oninput=()=>{save();bar();showDate()});
+$('date').onclick=()=>{try{$('date').showPicker()}catch(e){}};
+const list=()=>get('so-list',[]);
+function keep(){
+ save();const c=D.cust[O.c],t=total(),a=list();O.id??=Date.now();
+ const rec={id:O.id,date:$('date').value,no:$('so').value,shop:c.shop||c.payer,branch:c.branch,sales:$('sales').value,n:t.n,net:t.net,order:{...O},price:{...price}};
+ const i=a.findIndex(x=>x.id===O.id);i<0?a.push(rec):a[i]=rec;put('so-draft',O);
+ if(put('so-list',a)){editing();return true}alert('บันทึกไม่ได้ พื้นที่ในเบราว์เซอร์อาจเต็มหรือถูกปิด');return false;
+}
+let month='';
+function report(){
+ const all=list(),a=all.filter(x=>x.date.startsWith(month)).sort((x,y)=>y.date.localeCompare(x.date)||y.id-x.id),sum=a.reduce((v,x)=>v+x.net,0),g={};
+ a.forEach(x=>{g[x.shop]??={c:0,v:0};g[x.shop].c++;g[x.shop].v+=x.net});
+ const months=[...new Set(all.map(x=>x.date.slice(0,7)))].sort().reverse(),shops=Object.entries(g).sort((x,y)=>y[1].v-x[1].v);
+ $('report').innerHTML=`<section><select id="mon" aria-label="เดือน"><option value="">ทุกเดือน</option>${months.map(m=>`<option value="${m}">${dmy(m)}</option>`).join('')}</select><p>SO ${a.length} ใบ · ร้านค้า ${shops.length} ร้าน</p><h2>${M(sum)} บาท</h2></section>
+ <section><b>ยอดขายตามร้านค้า</b>${shops.map(([n,x])=>`<div class="row"><span>${H(n)} <small>(${x.c} ใบ)</small></span><b>${M(x.v)}</b></div>`).join('')||'<p>ยังไม่มี SO ที่บันทึก</p>'}</section>
+ <section><b>รายการ SO</b>${a.map(x=>`<div class="row"><span>${dmy(x.date)} ${H(x.no)} · ${H(TH[x.sales]||x.sales)}<br>${H(x.shop)} - ${H(x.branch)}</span><b>${M(x.net)}</b></div><div class="two"><button data-o="${x.id}">แก้ไข SO</button><button data-d="${x.id}">ลบ</button></div>`).join('')}</section><button id="rx">บันทึกสรุปเป็น Excel</button>`;
+ $('mon').value=month;$('mon').onchange=()=>{month=$('mon').value;report()};
+ $('report').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(confirm('ลบ SO นี้?')){put('so-list',list().filter(x=>x.id!=b.dataset.d));if(O.id==b.dataset.d){delete O.id;put('so-draft',O)}report()}});
+ $('report').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{
+  if(!D)return alert('กรุณานำเข้าไฟล์ SO ต้นฉบับก่อน');
+  if(O.id!=b.dataset.o&&lines().length&&!list().some(x=>x.id===O.id)&&!confirm('ใบที่กำลังทำยังไม่ได้บันทึก ต้องการเปิดใบอื่น?'))return;
+  const r=list().find(x=>x.id==b.dataset.o),i=D.cust.findIndex(c=>(c.shop||c.payer)===r.shop&&c.branch===r.branch);
+  O={...r.order,c:i<0?'':String(i)};Object.assign(price,r.price);F.forEach(k=>$(k).value='');put('so-draft',O);tab(false);init()});
+ $('rx').onclick=()=>{const wb=XLSX.utils.book_new(),add=(n,d)=>{const w=XLSX.utils.aoa_to_sheet(d);w['!cols']=[{wch:40},{wch:18},{wch:30},{wch:14},{wch:14},{wch:14}];XLSX.utils.book_append_sheet(wb,w,n)};
+  add('สรุปตามร้าน',[['ร้านค้า','จำนวน SO','ยอดขาย'],...shops.map(([n,x])=>[n,x.c,x.v]),['รวม',a.length,sum]]);
+  add('รายการ SO',[['ร้านค้า','วันที่','สาขา','เลขที่ SO','พนักงานขาย','ยอดขาย'],...a.map(x=>[x.shop,dmy(x.date),x.branch,x.no,TH[x.sales]||x.sales,x.net])]);
+  XLSX.writeFile(wb,'SO_summary.xlsx')};
+}
+function tab(r){$('report').hidden=!r;$('entry').hidden=r;$('bar').hidden=r||!D;$('t1').className=r?'':'a';$('t2').className=r?'a':'';if(r)report();scrollTo(0,0)}
+const fresh=()=>{O={q:{},f:{sales:$('sales').value},c:''};F.forEach(k=>{if(k!=='sales')$(k).value=''});$('find').value='';put('so-draft',O);init()};
+$('esave').onclick=()=>{if(!D.cust[O.c])return alert('กรุณาเลือกลูกค้า');if(!total().l.length)return alert('กรุณาใส่จำนวนสินค้า');if(keep()){fresh();tab(true)}};
+$('ecancel').onclick=()=>{fresh();tab(true)};
+$('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);
 const typed=()=>{O.c='';info();save();custs()};
 $('find').oninput=typed;$('pq').oninput=items;
 $('find').onfocus=()=>{if(O.c!=='')$('find').select();const q=$('find').value;if(O.c!=='')$('find').value='';custs();$('find').value=q};
