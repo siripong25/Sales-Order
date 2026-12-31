@@ -72,7 +72,8 @@ function parse(wb){
  if(!prods.length||!cust.length)throw Error('ไม่พบสินค้าหรือลูกค้า');
  return {prods,cust,seller};
 }
-$('file').onchange=async e=>{try{D=parse(XLSX.read(await e.target.files[0].arrayBuffer()));$('msg').textContent=put('so-data',D)?'นำเข้าแล้ว':'นำเข้าแล้ว แต่บันทึกในเครื่องไม่ได้';init()}catch(x){$('msg').textContent='อ่านไฟล์ไม่ได้: '+x.message}};
+$('file').onclick=()=>{$('file').value=''};
+$('file').onchange=async e=>{if(!e.target.files[0])return;try{D=parse(XLSX.read(await e.target.files[0].arrayBuffer()));$('msg').textContent=put('so-data',D)?'นำเข้าแล้ว':'นำเข้าแล้ว แต่บันทึกในเครื่องไม่ได้';init()}catch(x){$('msg').textContent='อ่านไฟล์ไม่ได้: '+x.message}};
 const save=()=>{F.forEach(k=>O.f[k]=$(k).value);put('so-draft',O);put('so-price',price)};
 const lines=()=>D.prods.filter(p=>O.q[p.id]>0).map(p=>{const q=O.q[p.id],u=p.id.includes('*')?0:Number(price[p.code||p.name])||0;return{...p,q,u,a:q*u}});
 function total(){const l=lines(),sub=l.reduce((a,x)=>a+x.a,0),dc=sub*(Number($('disc').value)||0)/100;return{l,sub,dc,net:sub-dc,n:l.reduce((a,x)=>a+x.q,0)}}
@@ -97,6 +98,7 @@ function items(){
   d.className='it'+(O.q[p.id]?' on':'');n.value=O.q[p.id]||'';u.value=foc?'':price[p.code||p.name]??'';
   n.oninput=()=>set(+n.value);plus.onclick=()=>{n.value=(+n.value||0)+1;set(+n.value)};minus.onclick=()=>{n.value=Math.max(0,n.value-1)||'';set(+n.value)};
   u.oninput=()=>{price[p.code||p.name]=u.value;save();bar()};return d}));
+ if(D.prods.some(p=>p.bar===undefined)){const b=document.createElement('button');b.style.background='#ffe777';b.textContent='ยังไม่มีบาร์โค้ด แตะที่นี่แล้วเลือกไฟล์ SO อีกครั้ง';b.onclick=()=>$('file').click();$('items').prepend(b)}
  if(!$('items').children.length)$('items').textContent=D.prods.some(p=>p.series===(grp||p.series))?'ไม่พบสินค้า':'ยังไม่มีรายการนี้ กรุณาเลือกไฟล์ SO ฉบับใหม่ในช่องนำเข้าด้านบน';
 }
 function init(){if(!D)return;
@@ -160,19 +162,19 @@ function prov(a=''){
 async function summaryXlsx(a){
  if(!a.length)return alert('ยังไม่มี SO ที่บันทึก');
  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('สรุป SO',{pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
- ws.columns=[8,48,24,22,16,16,18].map(width=>({width}));
+ ws.columns=[8,18,18,48,24,22,16,16,18].map(width=>({width}));
  const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+c}}),mid={vertical:'middle',horizontal:'center',wrapText:true},line={style:'thin'};
- const banner=(r,text,font,h,bg)=>{ws.mergeCells(`A${r}:G${r}`);const c=ws.getCell('A'+r);c.value=text;c.font={name:'Tahoma',...font};c.alignment=mid;if(bg)c.fill=fill(bg);ws.getRow(r).height=h};
+ const banner=(r,text,font,h,bg)=>{ws.mergeCells(`A${r}:I${r}`);const c=ws.getCell('A'+r);c.value=text;c.font={name:'Tahoma',...font};c.alignment=mid;if(bg)c.fill=fill(bg);ws.getRow(r).height=h};
  banner(1,'บริษัท ออล ฟอร์ เพ็ท จำกัด - สรุปรายการสั่งซื้อ',{size:16,bold:true,color:{argb:'FFFFFFFF'}},32,'1F4E79');
  banner(2,'77/1 หมู่ที่ 6 ตำบลนาดี อำเภอเมืองสมุทรสาคร จังหวัดสมุทรสาคร | โทร. 034-446511 FAX 034-831080, 831, 081',{size:10,italic:true,color:{argb:'FF595959'}},22);
  const row=(r,values,bg,bold,h=26)=>{const x=ws.getRow(r);x.height=h;values.forEach((v,i)=>{const c=x.getCell(i+1);c.value=v;c.font={name:'Tahoma',size:11,bold};c.border={top:line,bottom:line,left:line,right:line};
-  c.alignment={vertical:'middle',horizontal:i===0?'center':i>3?'right':'left',wrapText:true};if(i>3)c.numFmt='#,##0.00;-#,##0.00;"-"';if(bg)c.fill=fill(bg)})};
- row(4,['ลำดับ','ชื่อผู้ชำระเงิน','สาขา','จังหวัด','ยอดรวม','ส่วนลด','ยอดสุทธิ'],'215C98',true,52);
+  c.alignment={vertical:'middle',horizontal:i===0?'center':i>5?'right':'left',wrapText:true};if(i>5)c.numFmt='#,##0.00;-#,##0.00;"-"';if(bg)c.fill=fill(bg)})};
+ row(4,['ลำดับ','เลขที่ SO','เลขที่ PO','ชื่อผู้ชำระเงิน','สาขา','จังหวัด','ยอดรวม','ส่วนลด','ยอดสุทธิ'],'215C98',true,52);
  ws.getRow(4).eachCell(c=>{c.font={name:'Tahoma',size:11,bold:true,color:{argb:'FFFFFFFF'}};c.alignment=mid});
  a.forEach((x,i)=>{const r=5+i,c=D?.cust.find(c=>(c.shop||c.payer)===x.shop&&c.branch===x.branch),d=Number(x.order.f.disc)||0,sub=x.sub??(d<100?x.net*100/(100-d):0);
-  row(r,[i+1,x.payer||c?.payer||x.shop,x.branch,x.city||c?.city||prov(c?.addr),sub,sub-x.net,{formula:`E${r}-F${r}`,result:x.net}]);ws.getCell('G'+r).fill=fill('FFFFCC')});
- const t=5+a.length,sum=(L,v)=>({formula:`SUM(${L}5:${L}${t-1})`,result:v}),net=a.reduce((v,x)=>v+x.net,0),subs=a.reduce((v,x,i)=>v+ws.getCell('E'+(5+i)).value,0);
- row(t,['รวมทั้งหมด','','','',sum('E',subs),sum('F',subs-net),sum('G',net)],'A6C9EC',true);ws.mergeCells(`A${t}:D${t}`);ws.getCell('A'+t).alignment=mid;
+  row(r,[i+1,x.no||'',x.order.f.po||'',x.payer||c?.payer||x.shop,x.branch,x.city||c?.city||prov(c?.addr),sub,sub-x.net,{formula:`G${r}-H${r}`,result:x.net}]);ws.getCell('I'+r).fill=fill('FFFFCC')});
+ const t=5+a.length,sum=(L,v)=>({formula:`SUM(${L}5:${L}${t-1})`,result:v}),net=a.reduce((v,x)=>v+x.net,0),subs=a.reduce((v,x,i)=>v+ws.getCell('G'+(5+i)).value,0);
+ row(t,['รวมทั้งหมด','','','','','',sum('G',subs),sum('H',subs-net),sum('I',net)],'A6C9EC',true);ws.mergeCells(`A${t}:F${t}`);ws.getCell('A'+t).alignment=mid;
  const url=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()])),l=document.createElement('a');l.href=url;l.download='SO_summary.xlsx';l.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 function tab(r){$('report').hidden=!r;$('entry').hidden=r;$('bar').hidden=r||!D;$('t1').className=r?'':'a';$('t2').className=r?'a':'';if(r)report();scrollTo(0,0)}
